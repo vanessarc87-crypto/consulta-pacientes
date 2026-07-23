@@ -16,7 +16,6 @@
 
     .container { max-width: 700px; margin: 0 auto; }
 
-    /* ── Header ── */
     .header {
       background: linear-gradient(135deg, #1e40af, #1d4ed8);
       border-radius: 16px;
@@ -30,7 +29,6 @@
     .stats       { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
     .stat-chip   { background: rgba(255,255,255,0.15); border-radius: 10px; padding: 5px 11px; font-size: 12px; }
 
-    /* ── Search ── */
     .search-box {
       background: #fff;
       border-radius: 14px;
@@ -54,7 +52,6 @@
     .search-btn:hover { background: #1e3a8a; }
     .search-hint { font-size: 12px; color: #9ca3af; margin-top: 7px; }
 
-    /* ── States ── */
     .empty-state {
       background: #fff; border-radius: 14px; padding: 32px;
       text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,0.08);
@@ -65,7 +62,6 @@
 
     .loading { text-align: center; padding: 32px; color: #6b7280; font-size: 14px; }
 
-    /* ── Card ── */
     .card {
       background: #fff;
       border-radius: 14px;
@@ -94,6 +90,7 @@
     .info-value { font-size: 13px; color: #374151; }
     .info-value.date { font-size: 14px; font-weight: 600; }
     .info-value.social { color: #92400e; font-weight: 600; }
+    .info-value.cns { font-size: 13px; font-weight: 600; color: #1e40af; letter-spacing: 0.5px; }
 
     .insumos-wrap { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
     .insumo-chip  {
@@ -119,16 +116,12 @@
       border-left: 3px solid #f59e0b;
     }
 
-    /* ── Footer ── */
     .footer { text-align: center; font-size: 12px; color: #9ca3af; margin-top: 24px; padding-bottom: 20px; }
-
-    .hidden { display: none; }
   </style>
 </head>
 <body>
 <div class="container">
 
-  <!-- Header -->
   <div class="header">
     <div class="header-label">ASSISTÊNCIA FARMACÊUTICA · TRINDADE-GO</div>
     <h1>🔍 Consulta de Pacientes</h1>
@@ -138,7 +131,6 @@
     </div>
   </div>
 
-  <!-- Search -->
   <div class="search-box">
     <label class="search-label">Nome do Paciente</label>
     <div class="search-row">
@@ -149,9 +141,7 @@
     <p class="search-hint">Mínimo 3 caracteres · Aceita nome parcial · Sem acento</p>
   </div>
 
-  <!-- Results area -->
   <div id="results"></div>
-
   <div class="footer" id="footer"></div>
 
 </div>
@@ -161,17 +151,14 @@
   const SUPABASE_KEY = 'sb_publishable_stFGzNNqWjbMmp5GJplq1w_M8xc6zd8';
   const TABLE        = 'pacientes_af';
 
-  // ── Normalizar texto para busca sem acento ──────────────────
   function norm(str) {
     return (str || '').toLowerCase()
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/\s+/g, ' ').trim();
   }
 
-  // ── Buscar pacientes no Supabase via ilike (server-side) ────
   async function buscarSupabase(query) {
     const q = norm(query);
-    // Usa unaccent + ilike do Supabase para busca server-side em toda a tabela
     const url = `${SUPABASE_URL}/rest/v1/${TABLE}?select=*&nome=ilike.*${encodeURIComponent(q)}*&limit=10`;
     const res = await fetch(url, {
       headers: {
@@ -182,16 +169,10 @@
     });
     if (!res.ok) throw new Error(`Erro ${res.status}`);
     const data = await res.json();
-
-    // Fallback: se ilike não encontrar (ex: coluna sem suporte a acento no servidor),
-    // faz busca local em todos os registros
-    if (data.length === 0) {
-      return await buscarFallback(q);
-    }
+    if (data.length === 0) return await buscarFallback(q);
     return data;
   }
 
-  // ── Fallback: busca local em toda a tabela ──────────────────
   async function buscarFallback(q) {
     const url = `${SUPABASE_URL}/rest/v1/${TABLE}?select=*`;
     const res = await fetch(url, {
@@ -206,7 +187,6 @@
     return all.filter(p => norm(p.nome).includes(q)).slice(0, 10);
   }
 
-  // ── Estatísticas ─────────────────────────────────────────────
   async function carregarStats() {
     try {
       const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?select=status,ultima_entrega,atualizado_em`, {
@@ -225,16 +205,14 @@
       `;
       if (all[0]?.atualizado_em) {
         const d = new Date(all[0].atualizado_em);
-        const fmt = d.toLocaleDateString('pt-BR');
         document.getElementById('footer').textContent =
-          `Base atualizada em ${fmt} · Secretaria Municipal de Saúde de Trindade-GO`;
+          `Base atualizada em ${d.toLocaleDateString('pt-BR')} · Secretaria Municipal de Saúde de Trindade-GO`;
       }
     } catch(e) {
       document.getElementById('stats').innerHTML = `<div class="stat-chip">⚠️ Erro ao carregar estatísticas</div>`;
     }
   }
 
-  // ── Status helpers ───────────────────────────────────────────
   function getKey(p) {
     if (p.ultima_entrega === 'AGUARDANDO_SOCIAL') return 'SOCIAL';
     return p.status === 'ATUALIZADO' ? 'ATUALIZADO'
@@ -256,7 +234,6 @@
     SOCIAL:       'Liberação aguardando Parecer Social. A entrega só será realizada após aprovação da Assistente Social.',
   };
 
-  // ── Renderizar insumos ───────────────────────────────────────
   function renderInsumos(insumos) {
     if (!insumos) return '';
     let list = insumos;
@@ -272,7 +249,6 @@
       </div>`;
   }
 
-  // ── Renderizar card de paciente ──────────────────────────────
   function renderCard(p) {
     const key   = getKey(p);
     const bLeft = key === 'ATUALIZADO' ? '#16a34a'
@@ -288,6 +264,13 @@
       ? `<div class="orient-box"><strong>Orientação:</strong> Comparecer à UBS ${p.ubs || 'de referência'} com RG, CPF, CNS, Cartão Família e Comprovante de Residência (90 dias). Renovação obrigatória a cada 6 meses.</div>`
       : '';
 
+    const cnsBlock = p.cns
+      ? `<div class="info-cell">
+           <div class="info-label">🪪 Cartão SUS (CNS)</div>
+           <div class="info-value cns">${p.cns}</div>
+         </div>`
+      : '';
+
     return `
       <div class="card" style="border-left: 5px solid ${bLeft}">
         <div class="card-head">
@@ -299,6 +282,8 @@
           </div>
           <div class="badge badge-${key}">${BADGE_LABELS[key]}</div>
         </div>
+
+        ${cnsBlock}
 
         <div class="dates-grid">
           <div class="info-cell">
@@ -321,7 +306,6 @@
       </div>`;
   }
 
-  // ── Buscar e exibir ──────────────────────────────────────────
   async function buscar() {
     const q = document.getElementById('searchInput').value.trim();
     const resultsEl = document.getElementById('results');
@@ -359,12 +343,10 @@
     }
   }
 
-  // Enter para buscar
   document.getElementById('searchInput').addEventListener('keydown', e => {
     if (e.key === 'Enter') buscar();
   });
 
-  // Carrega stats ao abrir
   carregarStats();
 </script>
 </body>
