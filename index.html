@@ -116,6 +116,21 @@
       border-left: 3px solid #f59e0b;
     }
 
+    .login-box {
+      background: #fff; border-radius: 14px; padding: 22px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08); max-width: 380px; margin: 0 auto 16px;
+    }
+    .login-box h2 { font-size: 17px; color: #111827; margin-bottom: 6px; }
+    .login-box p  { font-size: 13px; color: #6b7280; margin-bottom: 14px; }
+    .login-box .search-input { width: 100%; margin-bottom: 10px; }
+    .login-box .search-btn   { width: 100%; }
+    .login-erro { color: #dc2626; font-size: 13px; margin-top: 10px; min-height: 18px; }
+    .user-bar { display: flex; justify-content: space-between; align-items: center;
+                font-size: 12px; color: #6b7280; margin-bottom: 10px; }
+    .link-btn { background: none; border: none; color: #1d4ed8; cursor: pointer;
+                font-size: 12px; text-decoration: underline; }
+    .escondido { display: none; }
+
     .footer { text-align: center; font-size: 12px; color: #9ca3af; margin-top: 24px; padding-bottom: 20px; }
   </style>
 </head>
@@ -127,8 +142,23 @@
     <h1>🔍 Consulta de Pacientes</h1>
     <p>Fraldas, curativos e materiais médico-hospitalares</p>
     <div class="stats" id="stats">
-      <div class="stat-chip">👥 Carregando...</div>
+      <div class="stat-chip">🔒 Acesso restrito à equipe</div>
     </div>
+  </div>
+
+  <form class="login-box" id="telaLogin" onsubmit="entrar(event)">
+    <h2>🔒 Entrar</h2>
+    <p>Dados de saúde protegidos pela LGPD. Use o e-mail e a senha cadastrados pela Assistência Farmacêutica.</p>
+    <input id="loginEmail" class="search-input" type="email" placeholder="E-mail" autocomplete="username" required />
+    <input id="loginSenha" class="search-input" type="password" placeholder="Senha" autocomplete="current-password" required />
+    <button class="search-btn" type="submit" id="loginBtn">Entrar</button>
+    <div class="login-erro" id="loginErro"></div>
+  </form>
+
+  <div id="telaConsulta" class="escondido">
+  <div class="user-bar">
+    <span id="usuarioAtual"></span>
+    <button class="link-btn" type="button" onclick="sair()">Sair</button>
   </div>
 
   <div class="search-box">
@@ -142,13 +172,14 @@
   </div>
 
   <div id="results"></div>
+  </div>
   <div class="footer" id="footer"></div>
 
 </div>
 
 <script>
-  const SUPABASE_URL = 'https://kjwfzsouoeolycekyldd.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_stFGzNNqWjbMmp5GJplq1w_M8xc6zd8';
+  const SUPABASE_URL = 'https://higfhygnjzzvpbuleqrq.supabase.co'; // projeto só da consulta AF
+  const SUPABASE_KEY = 'sb_publishable_goD72ra-kZoiRYWZEQJjiA_wPjgp_Al'; // pública: pode ficar na página
   const TABLE        = 'pacientes_af';
 
   function norm(str) {
@@ -157,42 +188,120 @@
       .replace(/\s+/g, ' ').trim();
   }
 
-  async function buscarSupabase(query) {
-    const q = norm(query);
-    const url = `${SUPABASE_URL}/rest/v1/${TABLE}?select=*&nome=ilike.*${encodeURIComponent(q)}*&limit=10`;
-    const res = await fetch(url, {
-      headers: {
-        'apikey':        SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`,
-        'Content-Type':  'application/json',
-      }
-    });
-    if (!res.ok) throw new Error(`Erro ${res.status}`);
-    const data = await res.json();
-    if (data.length === 0) return await buscarFallback(q);
-    return data;
+  // Impede que um texto da planilha vire código na página.
+  function esc(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  async function buscarFallback(q) {
-    const url = `${SUPABASE_URL}/rest/v1/${TABLE}?select=*`;
-    const res = await fetch(url, {
-      headers: {
-        'apikey':        SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`,
-        'Content-Type':  'application/json',
-      }
+  // ── LOGIN (Supabase Auth) ─────────────────────────────────
+  // A sessão fica só nesta aba (sessionStorage): fechou a aba, precisa entrar de novo.
+  const SESSAO_KEY = 'af_sessao';
+  let sessao = null;
+
+  function salvarSessao(d) {
+    sessao = {
+      access_token:  d.access_token,
+      refresh_token: d.refresh_token,
+      expira_em:     Date.now() + (d.expires_in || 3600) * 1000,
+      email:         d.user?.email || sessao?.email || '',
+    };
+    sessionStorage.setItem(SESSAO_KEY, JSON.stringify(sessao));
+  }
+
+  function limparSessao() {
+    sessao = null;
+    sessionStorage.removeItem(SESSAO_KEY);
+  }
+
+  async function pedirToken(tipo, corpo) {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=${tipo}`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo),
     });
+    if (!res.ok) return null;
+    return await res.json();
+  }
+
+  async function tokenValido() {
+    if (!sessao) return null;
+    if (Date.now() < sessao.expira_em - 60000) return sessao.access_token;
+    const d = await pedirToken('refresh_token', { refresh_token: sessao.refresh_token });
+    if (!d) { mostrarLogin('Sua sessão expirou. Entre novamente.'); return null; }
+    salvarSessao(d);
+    return sessao.access_token;
+  }
+
+  async function consultar(caminho) {
+    const token = await tokenValido();
+    if (!token) throw new Error('Sessão expirada');
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${caminho}`, {
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${token}` }
+    });
+    if (res.status === 401) { mostrarLogin('Sua sessão expirou. Entre novamente.'); throw new Error('Sessão expirada'); }
     if (!res.ok) throw new Error(`Erro ${res.status}`);
-    const all = await res.json();
-    return all.filter(p => norm(p.nome).includes(q)).slice(0, 10);
+    return await res.json();
+  }
+
+  async function entrar(ev) {
+    ev.preventDefault();
+    const btn  = document.getElementById('loginBtn');
+    const erro = document.getElementById('loginErro');
+    erro.textContent = '';
+    btn.disabled = true; btn.textContent = 'Entrando...';
+    const d = await pedirToken('password', {
+      email:    document.getElementById('loginEmail').value.trim(),
+      password: document.getElementById('loginSenha').value,
+    }).catch(() => null);
+    btn.disabled = false; btn.textContent = 'Entrar';
+    if (!d) { erro.textContent = 'E-mail ou senha incorretos (ou sem internet).'; return; }
+    document.getElementById('loginSenha').value = '';
+    salvarSessao(d);
+    mostrarConsulta();
+  }
+
+  async function sair() {
+    if (sessao) {
+      fetch(`${SUPABASE_URL}/auth/v1/logout`, {
+        method: 'POST',
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${sessao.access_token}` }
+      }).catch(() => {});
+    }
+    mostrarLogin('');
+  }
+
+  function mostrarLogin(msg) {
+    limparSessao();
+    document.getElementById('telaConsulta').classList.add('escondido');
+    document.getElementById('telaLogin').classList.remove('escondido');
+    document.getElementById('results').innerHTML = '';
+    document.getElementById('footer').textContent = '';
+    document.getElementById('stats').innerHTML = '<div class="stat-chip">🔒 Acesso restrito à equipe</div>';
+    document.getElementById('loginErro').textContent = msg || '';
+  }
+
+  function mostrarConsulta() {
+    document.getElementById('telaLogin').classList.add('escondido');
+    document.getElementById('telaConsulta').classList.remove('escondido');
+    document.getElementById('usuarioAtual').textContent = `👤 ${sessao.email}`;
+    document.getElementById('searchInput').focus();
+    carregarStats();
+  }
+
+  // ── BUSCA ─────────────────────────────────────────────────
+  // Busca só os nomes parecidos (nunca a tabela inteira).
+  // Vogais e "c" viram curinga "_" para achar nomes com acento (ex.: "joao" acha "JOÃO").
+  async function buscarSupabase(query) {
+    const q = norm(query);
+    const padrao = q.replace(/[aeiouc]/g, '_').replace(/[%*,()"\\]/g, '');
+    const data = await consultar(`${TABLE}?select=*&nome=ilike.*${encodeURIComponent(padrao)}*&order=nome&limit=100`);
+    return data.filter(p => norm(p.nome).includes(q)).slice(0, 10);
   }
 
   async function carregarStats() {
     try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?select=status,ultima_entrega,atualizado_em`, {
-        headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
-      });
-      const all = await res.json();
+      const all = await consultar(`${TABLE}?select=status,ultima_entrega,atualizado_em`);
       const a  = all.filter(p => p.status === 'ATUALIZADO').length;
       const v  = all.filter(p => p.status === 'VENCIDO').length;
       const s  = all.filter(p => p.ultima_entrega === 'AGUARDANDO_SOCIAL').length;
@@ -241,7 +350,7 @@
       try { list = JSON.parse(list); } catch { return ''; }
     }
     if (!list || list.length === 0) return '';
-    const chips = list.map(i => `<span class="insumo-chip">${i.n} <strong>×${i.q}</strong></span>`).join('');
+    const chips = list.map(i => `<span class="insumo-chip">${esc(i.n)} <strong>×${esc(i.q)}</strong></span>`).join('');
     return `
       <div class="info-cell">
         <div class="info-label">📦 Insumos e Quantidades</div>
@@ -258,16 +367,16 @@
 
     const entregaDisplay = p.ultima_entrega === 'AGUARDANDO_SOCIAL'
       ? '<span class="info-value social">🕐 Aguard. parecer social</span>'
-      : `<span class="info-value date">${p.ultima_entrega || 'N/A'}</span>`;
+      : `<span class="info-value date">${esc(p.ultima_entrega || "N/A")}</span>`;
 
     const orientacao = (p.status === 'VENCIDO' && key !== 'SOCIAL')
-      ? `<div class="orient-box"><strong>Orientação:</strong> Comparecer à UBS ${p.ubs || 'de referência'} com RG, CPF, CNS, Cartão Família e Comprovante de Residência (90 dias). Renovação obrigatória a cada 6 meses.</div>`
+      ? `<div class="orient-box"><strong>Orientação:</strong> Comparecer à UBS ${esc(p.ubs || "de referência")} com RG, CPF, CNS, Cartão Família e Comprovante de Residência (90 dias). Renovação obrigatória a cada 6 meses.</div>`
       : '';
 
     const cnsBlock = p.cns
       ? `<div class="info-cell">
            <div class="info-label">🪪 Cartão SUS (CNS)</div>
-           <div class="info-value cns">${p.cns}</div>
+           <div class="info-value cns">${esc(p.cns)}</div>
          </div>`
       : '';
 
@@ -275,10 +384,10 @@
       <div class="card" style="border-left: 5px solid ${bLeft}">
         <div class="card-head">
           <div>
-            <div class="card-name">${p.nome}</div>
-            ${p.ubs       ? `<div class="card-meta">📍 UBS: ${p.ubs}</div>` : ''}
-            ${p.protocolo ? `<div class="card-meta">📋 Protocolo: ${p.protocolo}</div>` : ''}
-            ${p.contato   ? `<div class="card-meta">📞 ${p.contato}</div>` : ''}
+            <div class="card-name">${esc(p.nome)}</div>
+            ${p.ubs       ? `<div class="card-meta">📍 UBS: ${esc(p.ubs)}</div>` : ''}
+            ${p.protocolo ? `<div class="card-meta">📋 Protocolo: ${esc(p.protocolo)}</div>` : ''}
+            ${p.contato   ? `<div class="card-meta">📞 ${esc(p.contato)}</div>` : ''}
           </div>
           <div class="badge badge-${key}">${BADGE_LABELS[key]}</div>
         </div>
@@ -288,7 +397,7 @@
         <div class="dates-grid">
           <div class="info-cell">
             <div class="info-label">Última Atualização</div>
-            <span class="info-value date">${p.ultima_atualizacao || 'N/A'}</span>
+            <span class="info-value date">${esc(p.ultima_atualizacao || "N/A")}</span>
           </div>
           <div class="info-cell">
             <div class="info-label">Última Entrega</div>
@@ -296,8 +405,8 @@
           </div>
         </div>
 
-        ${p.rota     ? `<div class="info-cell"><div class="info-label">Rota de Entrega</div><div class="info-value">🚚 ${p.rota}</div></div>` : ''}
-        ${p.endereco ? `<div class="info-cell"><div class="info-label">Endereço de Entrega</div><div class="info-value">🏠 ${p.endereco}</div></div>` : ''}
+        ${p.rota     ? `<div class="info-cell"><div class="info-label">Rota de Entrega</div><div class="info-value">🚚 ${esc(p.rota)}</div></div>` : ''}
+        ${p.endereco ? `<div class="info-cell"><div class="info-label">Endereço de Entrega</div><div class="info-value">🏠 ${esc(p.endereco)}</div></div>` : ''}
 
         ${renderInsumos(p.insumos)}
 
@@ -338,7 +447,7 @@
         <div class="empty-state">
           <div class="empty-icon">❌</div>
           <div class="empty-title">Erro de conexão</div>
-          <div class="empty-sub">Verifique sua internet e tente novamente.<br><small>${e.message}</small></div>
+          <div class="empty-sub">Verifique sua internet e tente novamente.<br><small>${esc(e.message)}</small></div>
         </div>`;
     }
   }
@@ -347,7 +456,9 @@
     if (e.key === 'Enter') buscar();
   });
 
-  carregarStats();
+  // Ao abrir: se já entrou nesta aba, vai direto para a consulta.
+  try { sessao = JSON.parse(sessionStorage.getItem(SESSAO_KEY)); } catch { sessao = null; }
+  if (sessao && sessao.refresh_token) mostrarConsulta(); else mostrarLogin('');
 </script>
 </body>
 </html>
