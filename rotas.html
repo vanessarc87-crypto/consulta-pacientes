@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rotas de entrega — AF Trindade</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f8fafc; color: #111827; padding: 20px 16px; }
+  .container { max-width: 1150px; margin: 0 auto; }
+  .header { background: linear-gradient(135deg, #1e40af, #1d4ed8); border-radius: 16px; padding: 20px 24px; color: #fff; margin-bottom: 16px; }
+  .header-label { font-size: 11px; opacity: .8; letter-spacing: 1px; margin-bottom: 4px; }
+  .header h1 { font-size: 20px; font-weight: 700; }
+  .header p { font-size: 13px; opacity: .85; margin-top: 4px; }
+  .box { background: #fff; border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .box h2 { font-size: 15px; margin-bottom: 10px; color: #1e3a8a; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+  label.f { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; color: #374151; gap: 4px; }
+  input, select { padding: 8px 10px; border: 2px solid #e5e7eb; border-radius: 9px; font-size: 14px; font-family: inherit; }
+  input:focus, select:focus { outline: none; border-color: #3b82f6; }
+  .btn { padding: 9px 16px; background: #1d4ed8; color: #fff; border: none; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn:hover { background: #1e3a8a; }
+  .btn.sec { background: #e5e7eb; color: #111827; }
+  .btn.sec:hover { background: #d1d5db; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .drop { border: 2px dashed #93c5fd; border-radius: 12px; padding: 22px; text-align: center; color: #1e40af; cursor: pointer; background: #eff6ff; }
+  .drop.over { background: #dbeafe; }
+  .muted { color: #6b7280; font-size: 12px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { background: #eff6ff; color: #1e40af; border-radius: 10px; padding: 5px 11px; font-size: 13px; }
+  .chip.warn { background: #fefce8; color: #92400e; }
+  .chip.bad { background: #fef2f2; color: #b91c1c; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; background: #f1f5f9; padding: 7px 8px; font-size: 12px; color: #334155; border-bottom: 2px solid #cbd5e1; }
+  td { padding: 7px 8px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+  tr.excluido td { opacity: .45; text-decoration: line-through; }
+  .nome { font-weight: 700; }
+  .sub { color: #6b7280; font-size: 12px; }
+  .item { display: block; padding: 1px 4px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+  .item:hover { background: #dbeafe; }
+  .item.trocado { background: #fef3c7; }
+  .item .nota { color: #92400e; font-size: 11px; }
+  .aviso { color: #92400e; font-size: 12px; font-weight: 600; }
+  .vencido { color: #b91c1c; font-size: 12px; }
+  .tot td:nth-child(2) { text-align: right; font-weight: 700; font-size: 14px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 2fr; gap: 14px; }
+  @media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+  dialog { border: none; border-radius: 14px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,.25); width: 360px; }
+  dialog::backdrop { background: rgba(15,23,42,.4); }
+  dialog h3 { font-size: 15px; margin-bottom: 4px; }
+  dialog .f { margin-top: 10px; }
+  dialog input, dialog select { width: 100%; }
+  .acoes { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .hidden { display: none !important; }
+  .topo { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .topo .muted { margin-left: auto; }
+  a.btn { text-decoration: none; display: inline-block; }
+  .base-ok { color: #166534; font-weight: 600; }
+  .base-velha { color: #92400e; font-weight: 600; }
+  #print { display: none; }
+
+  /* ---------- Impressão ---------- */
+  @page { size: A4 landscape; margin: 10mm; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .container { display: none; }
+    #print { display: block; font-size: 11px; color: #000; }
+    #print h1 { font-size: 16px; margin-bottom: 2px; }
+    #print .cab { display: flex; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 8px; }
+    #print table { font-size: 11px; }
+    #print th { background: #e5e7eb !important; color: #000; border: 1px solid #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #print td { border: 1px solid #000; padding: 4px 5px; }
+    #print tr { page-break-inside: avoid; break-inside: avoid; }
+    #print .quebra { page-break-before: always; break-before: page; }
+    #print .itens div { white-space: nowrap; }
+    #print .ass { width: 190px; }
+    #print .sep td { font-size: 12px; padding: 3px 8px; }
+    #print .sep .q { text-align: right; font-weight: 700; width: 110px; }
+    #print .sep .ok { width: 70px; }
+    #print .rod { margin-top: 10px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="header-label">ASSISTÊNCIA FARMACÊUTICA · TRINDADE-GO</div>
+    <h1>Rotas de entrega — Fraldas e Curativos</h1>
+    <p>Monta a lista da rota e o total para separação a partir do cadastro de pacientes.</p>
+  </div>
+
+  <div class="topo">
+    <a class="btn sec small" href="./">← Voltar para a consulta</a>
+    <span id="usuarioAtual" class="muted"></span>
+    <button class="btn sec small hidden" id="btnSair" type="button">Sair</button>
+  </div>
+
+  <div class="box" id="boxArquivo">
+    <h2>1. Dados dos pacientes</h2>
+
+    <form id="telaLogin" class="hidden" autocomplete="on">
+      <p class="muted" style="margin-bottom:8px">Entre com o mesmo e-mail e senha da consulta para puxar os dados direto da base.</p>
+      <div class="row">
+        <label class="f">E-mail <input id="loginEmail" type="email" autocomplete="username" required /></label>
+        <label class="f">Senha <input id="loginSenha" type="password" autocomplete="current-password" required /></label>
+        <button class="btn" type="submit" id="loginBtn">Entrar</button>
+      </div>
+      <div id="loginErro" style="color:#b91c1c;font-size:13px;margin-top:6px"></div>
+    </form>
+
+    <div id="infoBase" class="hidden">
+      <div class="row" style="align-items:center">
+        <div id="baseTexto" style="flex:1"></div>
+        <button class="btn sec small" id="btnRecarregar" type="button">↻ Recarregar da base</button>
+      </div>
+    </div>
+
+    <details id="blocoPlanilha" style="margin-top:12px">
+      <summary class="muted" style="cursor:pointer">Usar a planilha do computador (quando a base estiver desatualizada ou sem internet para entrar)</summary>
+      <div class="drop" id="drop" style="margin-top:10px">
+        <strong>Clique para escolher</strong> ou arraste aqui o arquivo <em>Pacientes FR E CURATIVOS.xlsx</em>
+        <div class="muted" style="margin-top:6px">A planilha é lida só neste computador e não é enviada para a internet.</div>
+      </div>
+      <input type="file" id="arquivo" accept=".xlsx,.xlsm,.xls" class="hidden" />
+    </details>
+    <div class="muted" id="arqInfo" style="margin-top:8px"></div>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="box">
+      <h2>2. Rota</h2>
+      <div class="row">
+        <label class="f">Rota <select id="selRota"></select></label>
+        <label class="f">Data da entrega <input type="date" id="dataRef" /></label>
+        <label class="f">Mês da lista <input type="text" id="mesLista" size="16" /></label>
+        <label class="f">Nº requisição <input type="text" id="requisicao" size="12" /></label>
+        <label class="f">Ordenar por
+          <select id="ordem"><option value="nome">Nome</option><option value="setor">Setor (bairro)</option></select>
+        </label>
+        <button class="btn" id="btnImprimir">🖨️ Imprimir / salvar PDF</button>
+      </div>
+      <div class="chips" id="resumo"></div>
+      <p class="muted" style="margin-top:8px">Regra: os itens de fralda entram se a <b>atualização de fraldas</b> (coluna G) tiver até 6 meses; os demais itens, se a <b>atualização de curativos</b> (coluna F) tiver até 6 meses, contados até a data da entrega.</p>
+    </div>
+
+    <div class="grid2">
+      <div class="box">
+        <h2>Separação da rota</h2>
+        <table class="tot"><thead><tr><th>Item</th><th style="text-align:right">Total</th></tr></thead><tbody id="tbTotais"></tbody></table>
+      </div>
+      <div class="box">
+        <h2>Pacientes da rota</h2>
+        <p class="muted" style="margin-bottom:8px">Clique num item para trocar (ex.: Luva M → Luva P) ou mudar a quantidade. Use “+ item” para acrescentar. As trocas valem só para esta impressão e não mudam a planilha.</p>
+        <table><thead><tr><th>#</th><th>Paciente</th><th>Itens</th><th>Obs.</th><th></th></tr></thead><tbody id="tbPac"></tbody></table>
+      </div>
+    </div>
+
+    <div class="box" id="boxVencidos">
+      <h2>Fora desta entrega (cadastro vencido)</h2>
+      <p class="muted" style="margin-bottom:8px">Pacientes desta rota que não recebem nada agora porque a atualização venceu. Útil para avisar.</p>
+      <label class="muted"><input type="checkbox" id="impVencidos" /> Incluir esta lista na impressão</label>
+      <table style="margin-top:8px"><thead><tr><th>Paciente</th><th>Contato</th><th>Situação</th></tr></thead><tbody id="tbVenc"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <h3 id="dlgTitulo">Editar item</h3>
+  <div class="muted" id="dlgSub"></div>
+  <label class="f">Item
+    <select id="dlgItem"></select>
+  </label>
+  <label class="f hidden" id="dlgOutroWrap">Nome do item
+    <input type="text" id="dlgOutro" placeholder="ex.: Luva G" />
+  </label>
+  <div class="row">
+    <label class="f" style="flex:1">Quantidade <input type="number" id="dlgQtd" min="0" /></label>
+    <label class="f" style="flex:1">Unidade <input type="text" id="dlgUn" /></label>
+  </div>
+  <div class="acoes">
+    <button class="btn sec" id="dlgRemover">Remover item</button>
+    <button class="btn sec" id="dlgRestaurar">Desfazer troca</button>
+    <button class="btn sec" id="dlgCancelar">Cancelar</button>
+    <button class="btn" id="dlgSalvar">Salvar</button>
+  </div>
+</dialog>
+
+<div id="print"></div>
+
+<script>
+/* =========================================================
+   Utilidades
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const limpa = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+const semAcento = s => limpa(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+const MESES = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+
+function paraData(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'number' && v > 20000 && v < 80000) {          // data do Excel (número de série)
+    const d = new Date(Math.round((v - 25569) * 86400000));
+    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  }
+  if (v instanceof Date) return new Date(v.getFullYear(), v.getMonth(), v.getDate());
+  const iso = String(v).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return new Date(+iso[1], +iso[2] - 1, +iso[3]);
+  const m =String(v).trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+  if (m) { let a = +m[3]; if (a < 100) a += 2000; return new Date(a, +m[2] - 1, +m[1]); }
+  return null;
+}
+const fmt = d => d ? d.toLocaleDateString('pt-BR') : '—';
+function somaMeses(d, n) {
+  const r = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  const ult = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate();
+  r.setDate(Math.min(d.getDate(), ult));
+  return r;
+}
+const dias = (a, b) => Math.round((a - b) / 86400000);
+
+/* Nome e unidade que aparecem na lista, a partir do título da coluna */
+function itemInfo(titulo) {
+  const t = semAcento(titulo);
+  const n = (t.match(/\d+/) || [''])[0];
+  const fralda = t.startsWith('FRALDA');
+  let nome = limpa(titulo), un = 'und';
+  if (fralda) { const tam = (t.match(/FRALDAS?\s+(XG|G|M|P|EG|XXG)\b/) || [, ''])[1]; nome = 'Fralda ' + tam; }
+  else if (t.includes('COLETOR')) nome = 'Saco coletor';
+  else if (t.includes('INCONT')) nome = 'Preservativo c/ extensor';
+  else if (t.startsWith('SERINGA')) nome = 'Seringa ' + n + ' ml';
+  else if (t.startsWith('AGUA')) nome = 'Água destilada';
+  else if (t.includes('TRAQ')) nome = 'Sonda traqueal nº ' + (+n);
+  else if (t.includes('URETRAL')) nome = 'Sonda uretral nº ' + (+n);
+  else if (t.startsWith('LIDOCAINA')) nome = 'Lidocaína gel';
+  else if (t.startsWith('ATADURA')) nome = 'Atadura ' + n + ' cm';
+  else if (t.startsWith('GAZE')) { nome = 'Gaze'; un = 'pct'; }
+  else if (t.startsWith('SF')) nome = 'SF 0,9% 250 ml';
+  else if (t.startsWith('MICROPORE')) nome = 'Micropore';
+  else if (t.startsWith('LUVA')) { nome = 'Luva ' + limpa(titulo).replace(/^luva\s*/i, '').replace(/\d+$/, ''); un = 'cx'; }
+  else if (t.includes('GRAXOS')) nome = 'Dersani (ác. graxos)';
+  else if (t.startsWith('COLAG')) nome = 'Colag. + clor.';
+  else if (t.startsWith('SULFADIAZINA')) nome = 'Sulfadiazina de prata';
+  return { nome, un, fralda };
+}
+
+/* =========================================================
+   Leitura da planilha
+   ========================================================= */
+let PAC = [], ITENS = [], EDITS = {}, EXCLUIDOS = new Set();
+
+function achar(cab, ...palavras) {
+  const i = cab.findIndex(c => palavras.every(p => semAcento(c).includes(semAcento(p))));
+  if (i < 0) throw new Error('Coluna não encontrada na aba Pacientes: ' + palavras.join(' + '));
+  return i;
+}
+function normRota(r) {
+  const s = limpa(r);
+  if (!s) return '';
+  const m = s.match(/\d+/);
+  if (m) return 'ROTA ' + (+m[0]);
+  if (/rota/i.test(s)) return 'ROTA';
+  return s.toUpperCase();
+}
+
+function carregarPlanilha(buf, nomeArquivo) {
+  const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+  const nomeAba = wb.SheetNames.find(n => semAcento(n) === 'PACIENTES');
+  if (!nomeAba) throw new Error('A planilha não tem a aba "Pacientes".');
+  const linhas = XLSX.utils.sheet_to_json(wb.Sheets[nomeAba], { header: 1, raw: true, defval: '' });
+  const cab = linhas[0].map(limpa);
+  const C = {
+    nome: achar(cab, 'NOME'), cns: achar(cab, 'CNS'), contato: achar(cab, 'CONTATO'),
+    protocolo: achar(cab, 'PROTOCOLO'), atuCur: achar(cab, 'ATUALIZA', 'CURATIV'),
+    atuFr: achar(cab, 'ATUALIZA', 'FRALDA'), entrega: achar(cab, 'ULTIMA ENTREGA'),
+    rota: achar(cab, 'ROTA'), setor: achar(cab, 'SETOR'), endereco: achar(cab, 'ENDERECO'),
+  };
+  const ini = achar(cab, 'COLETOR');
+  const fim = cab.findIndex(c => semAcento(c).startsWith('OBS'));
+  if (fim < ini) throw new Error('Não encontrei a coluna "OBS." depois dos itens.');
+  const itens = [];
+  for (let i = ini; i < fim; i++) if (cab[i]) itens.push({ col: i, titulo: cab[i], ...itemInfo(cab[i]) });
+  ITENS = itens;
+
+  const pacs = [];
+  for (let r = 1; r < linhas.length; r++) {
+    const L = linhas[r];
+    const nome = limpa(L[C.nome]);
+    if (!nome || /^rota/i.test(nome) || /^[\d.,]+$/.test(nome)) continue;
+    const itens = [];
+    for (const it of ITENS) {
+      const q = Number(String(L[it.col]).replace(',', '.'));
+      if (q > 0) itens.push({ nome: it.nome, qtd: q, un: it.un, fralda: it.fralda });
+    }
+    let cns = limpa(L[C.cns]); if (/\.0$/.test(cns)) cns = cns.slice(0, -2);
+    pacs.push({
+      id: r, nome, cns, contato: limpa(L[C.contato]), protocolo: limpa(L[C.protocolo]),
+      atuCur: paraData(L[C.atuCur]), atuFr: paraData(L[C.atuFr]),
+      rota: normRota(L[C.rota]), setor: limpa(L[C.setor]), endereco: limpa(L[C.endereco]), itens,
+    });
+  }
+  aplicarDados(pacs, itens, `📄 Usando a planilha <b>${esc(nomeArquivo)}</b> deste computador`);
+}
+
+/* Dados vindos da base (Supabase), gravados pelo atualizar.bat */
+function carregarDaBase(linhas) {
+  if (!linhas.length) throw new Error('A base está vazia. Rode o atualizar.bat.');
+  if (!linhas.some(l => l.itens_rota)) throw new Error('A base ainda não tem os dados da página de rotas. Rode o atualizar.bat (depois do comando SQL das rotas).');
+  let ordem = [];
+  try { ordem = JSON.parse(linhas.find(l => l.ordem_itens).ordem_itens); } catch { }
+  const itens = ordem.map((t, i) => ({ col: i, titulo: t, ...itemInfo(t) }));
+  ITENS = itens;
+  const pacs = linhas.map((l, i) => {
+    let ir = []; try { ir = JSON.parse(l.itens_rota || '[]'); } catch { }
+    return {
+      id: i + 1, nome: limpa(l.nome), cns: limpa(l.cns), contato: limpa(l.contato), protocolo: limpa(l.protocolo),
+      atuCur: paraData(l.atualiz_curativos), atuFr: paraData(l.atualiz_fraldas),
+      rota: normRota(l.rota), setor: limpa(l.ubs), endereco: limpa(l.endereco),
+      itens: ir.filter(x => x.q > 0).map(x => { const inf = itemInfo(x.t); return { nome: inf.nome, qtd: x.q, un: inf.un, fralda: inf.fralda }; }),
+    };
+  });
+  const quando = linhas.map(l => l.atualizado_em).filter(Boolean).sort().pop();
+  const d = quando ? new Date(quando) : null;
+  const horas = d ? (Date.now() - d) / 3600000 : 999;
+  const txt = d ? `${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '?';
+  aplicarDados(pacs, itens, `<span class="${horas > 24 ? 'base-velha' : 'base-ok'}">☁️ Dados da base, atualizada em ${txt}</span>` +
+    (horas > 24 ? `<div class="muted">Se você mudou a planilha depois disso, rode o atualizar.bat e clique em “Recarregar da base”, ou use a planilha do computador.</div>` : ''));
+}
+
+function aplicarDados(pacs, itens, origemHtml) {
+  PAC = pacs; ITENS = itens;
+  EDITS = {}; EXCLUIDOS = new Set();
+  $('arqInfo').innerHTML = `${origemHtml} · ${PAC.length} pacientes · ${ITENS.length} itens`;
+
+  const rotas = [...new Set(PAC.map(p => p.rota).filter(Boolean))]
+    .sort((a, b) => (+(a.match(/\d+/) || [999])[0]) - (+(b.match(/\d+/) || [999])[0]));
+  const atual = $('selRota').value;
+  $('selRota').innerHTML = rotas.map(r => `<option value="${esc(r)}">${r === 'ROTA' ? 'ROTA (retirada no local)' : esc(r)}</option>`).join('');
+  if (rotas.includes(atual)) $('selRota').value = atual;
+  $('app').classList.remove('hidden');
+  render();
+}
+
+/* =========================================================
+   Regras da rota
+   ========================================================= */
+function situacao(p, ref) {
+  const lim = somaMeses(ref, -6);
+  const st = (d) => {
+    if (!d) return { ok: false, txt: 'sem data' };
+    const vence = somaMeses(d, 6);
+    const ok = d >= lim;
+    return { ok, vence, faltam: dias(vence, ref) };
+  };
+  return { cur: st(p.atuCur), fr: st(p.atuFr) };
+}
+
+function montarRota() {
+  const ref = paraData($('dataRef').value.split('-').reverse().join('/')) || new Date();
+  const rota = $('selRota').value;
+  const lista = [], vencidos = [];
+  for (const p of PAC.filter(p => p.rota === rota)) {
+    const s = situacao(p, ref);
+    const temFr = p.itens.some(i => i.fralda), temCur = p.itens.some(i => !i.fralda);
+    const base = p.itens.filter(i => i.fralda ? s.fr.ok : s.cur.ok);
+    const obs = [], fora = [];
+    for (const [tipo, tem, st] of [['Curativo', temCur, s.cur], ['Fralda', temFr, s.fr]]) {
+      if (!tem) continue;
+      if (!st.ok) fora.push(`${tipo}: ${st.vence ? 'venceu em ' + fmt(st.vence) : 'sem data de atualização'}`);
+      else if (st.faltam <= 30) obs.push(`${tipo} vence em ${fmt(st.vence)} — avisar para atualizar`);
+    }
+    if (!base.length && !EDITS[p.id]) { if (p.itens.length) vencidos.push({ p, fora }); continue; }
+    const itens = EDITS[p.id] ? EDITS[p.id] : base.map(i => ({ ...i }));
+    lista.push({ p, itens, obs, fora, excluido: EXCLUIDOS.has(p.id), temFrOk: base.some(i => i.fralda), temCurOk: base.some(i => !i.fralda) });
+  }
+  const chave = $('ordem').value === 'setor' ? (x => semAcento(x.p.setor) + '|' + semAcento(x.p.nome)) : (x => semAcento(x.p.nome));
+  lista.sort((a, b) => chave(a).localeCompare(chave(b)));
+  vencidos.sort((a, b) => semAcento(a.p.nome).localeCompare(semAcento(b.p.nome)));
+
+  const tot = new Map();
+  for (const x of lista) if (!x.excluido) for (const i of x.itens) {
+    const k = i.nome + '|' + i.un;
+    tot.set(k, { nome: i.nome, un: i.un, qtd: (tot.get(k)?.qtd || 0) + i.qtd, ordem: ordemItem(i.nome) });
+  }
+  const totais = [...tot.values()].sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
+  return { rota, ref, lista, vencidos, totais };
+}
+function ordemItem(nome) { const i = ITENS.findIndex(it => it.nome === nome); return i < 0 ? 999 : i; }
+const fmtQ = (i) => `${i.qtd.toLocaleString('pt-BR')} ${i.un}`;
+const txtItem = (i) => `${i.nome} – ${fmtQ(i)}`;
+
+/* =========================================================
+   Tela
+   ========================================================= */
+let ULTIMA = null;
+function render() {
+  const R = ULTIMA = montarRota();
+  const ativos = R.lista.filter(x => !x.excluido);
+  const avisos = ativos.filter(x => x.obs.length).length;
+  $('resumo').innerHTML = `
+    <div class="chip">👥 <b>${ativos.length}</b> pacientes na rota</div>
+    <div class="chip">🩹 <b>${ativos.filter(x => x.temCurOk).length}</b> com curativo</div>
+    <div class="chip">🧷 <b>${ativos.filter(x => x.temFrOk).length}</b> com fralda</div>
+    ${avisos ? `<div class="chip warn">⏰ <b>${avisos}</b> vencem em até 30 dias</div>` : ''}
+    ${R.vencidos.length ? `<div class="chip bad">⛔ <b>${R.vencidos.length}</b> fora (vencidos)</div>` : ''}
+    ${R.lista.length - ativos.length ? `<div class="chip">➖ ${R.lista.length - ativos.length} retirado(s) manualmente</div>` : ''}`;
+
+  $('tbTotais').innerHTML = R.totais.map(t => `<tr><td>${esc(t.nome)}</td><td>${fmtQ(t)}</td></tr>`).join('')
+    || '<tr><td colspan="2" class="muted">Nenhum item</td></tr>';
+
+  $('tbPac').innerHTML = R.lista.map((x, n) => `
+    <tr class="${x.excluido ? 'excluido' : ''}">
+      <td>${n + 1}</td>
+      <td><div class="nome">${esc(x.p.nome)}</div>
+          <div class="sub">${esc(x.p.setor)}${x.p.contato ? ' · ' + esc(x.p.contato) : ''}</div></td>
+      <td>${x.itens.map((i, k) => `<span class="item ${i.orig ? 'trocado' : ''}" data-p="${x.p.id}" data-k="${k}">${esc(txtItem(i))}${i.orig ? ` <span class="nota">(no lugar de ${esc(i.orig)})</span>` : ''}</span>`).join('')}
+          <button class="btn sec small" data-add="${x.p.id}" style="margin-top:4px">+ item</button></td>
+      <td>${x.obs.map(o => `<div class="aviso">${esc(o)}</div>`).join('')}${x.fora.map(o => `<div class="vencido">Não entregar ${esc(o)}</div>`).join('')}</td>
+      <td><button class="btn sec small" data-exc="${x.p.id}">${x.excluido ? 'Incluir' : 'Retirar'}</button></td>
+    </tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum paciente em dia nesta rota.</td></tr>';
+
+  $('tbVenc').innerHTML = R.vencidos.map(v => `<tr><td class="nome">${esc(v.p.nome)}</td><td>${esc(v.p.contato)}</td><td class="vencido">${v.fora.map(esc).join('<br>')}</td></tr>`).join('')
+    || '<tr><td colspan="3" class="muted">Nenhum.</td></tr>';
+  $('boxVencidos').classList.toggle('hidden', !R.vencidos.length);
+}
+
+/* ---------- Edição de itens (trocas) ---------- */
+let EDIT_ALVO = null;
+function abrirEdicao(pid, k) {
+  const x = ULTIMA.lista.find(x => x.p.id === pid);
+  const novo = k === null;
+  const it = novo ? { nome: '', qtd: 1, un: 'und' } : x.itens[k];
+  EDIT_ALVO = { pid, k };
+  $('dlgTitulo').textContent = novo ? 'Acrescentar item' : 'Trocar / alterar item';
+  $('dlgSub').textContent = x.p.nome + (it.orig ? ` · original: ${it.orig}` : '');
+  const nomes = [...new Set(ITENS.map(i => i.nome))];
+  if (it.nome && !nomes.includes(it.nome)) nomes.push(it.nome);
+  $('dlgItem').innerHTML = (novo ? '<option value="">— escolha —</option>' : '') +
+    nomes.map(n => `<option ${n === it.nome ? 'selected' : ''}>${esc(n)}</option>`).join('') + '<option value="__outro">Outro (digitar)…</option>';
+  $('dlgOutroWrap').classList.add('hidden'); $('dlgOutro').value = '';
+  $('dlgQtd').value = it.qtd; $('dlgUn').value = it.un;
+  $('dlgRemover').classList.toggle('hidden', novo);
+  $('dlgRestaurar').classList.toggle('hidden', !it.orig);
+  $('dlg').showModal();
+}
+$('dlgItem').onchange = () => {
+  const v = $('dlgItem').value;
+  $('dlgOutroWrap').classList.toggle('hidden', v !== '__outro');
+  const it = ITENS.find(i => i.nome === v);
+  if (it) $('dlgUn').value = it.un;
+};
+function garantirEdit(pid) {
+  if (!EDITS[pid]) EDITS[pid] = ULTIMA.lista.find(x => x.p.id === pid).itens.map(i => ({ ...i }));
+  return EDITS[pid];
+}
+$('dlgSalvar').onclick = () => {
+  const { pid, k } = EDIT_ALVO;
+  let nome = $('dlgItem').value === '__outro' ? limpa($('dlgOutro').value) : $('dlgItem').value;
+  const qtd = Number($('dlgQtd').value);
+  if (!nome) return alert('Escolha o item.');
+  if (!(qtd > 0)) return alert('Informe a quantidade.');
+  const lst = garantirEdit(pid);
+  const un = limpa($('dlgUn').value) || 'und';
+  if (k === null) lst.push({ nome, qtd, un, orig: 'acréscimo' });
+  else {
+    const a = lst[k];
+    const original = a.orig || `${a.nome} ${fmtQ(a)}`;
+    const mudou = a.nome !== nome || a.qtd !== qtd || a.un !== un;
+    lst[k] = { ...a, nome, qtd, un, orig: mudou ? original : a.orig };
+  }
+  $('dlg').close(); render();
+};
+$('dlgRemover').onclick = () => { garantirEdit(EDIT_ALVO.pid).splice(EDIT_ALVO.k, 1); $('dlg').close(); render(); };
+$('dlgRestaurar').onclick = () => {
+  const { pid, k } = EDIT_ALVO; const lst = garantirEdit(pid); const a = lst[k];
+  if (a.orig === 'acréscimo') lst.splice(k, 1);
+  else {
+    const base = PAC.find(p => p.id === pid).itens.find(i => a.orig.startsWith(i.nome + ' '));
+    if (base) lst[k] = { ...base }; else lst.splice(k, 1);
+  }
+  $('dlg').close(); render();
+};
+$('dlgCancelar').onclick = () => $('dlg').close();
+
+$('tbPac').addEventListener('click', e => {
+  const t = e.target.closest('[data-k],[data-add],[data-exc]');
+  if (!t) return;
+  if (t.dataset.exc) { const id = +t.dataset.exc; EXCLUIDOS.has(id) ? EXCLUIDOS.delete(id) : EXCLUIDOS.add(id); render(); }
+  else if (t.dataset.add) abrirEdicao(+t.dataset.add, null);
+  else abrirEdicao(+t.dataset.p, +t.dataset.k);
+});
+
+/* =========================================================
+   Impressão
+   ========================================================= */
+function imprimir() {
+  const R = montarRota();
+  const ativos = R.lista.filter(x => !x.excluido);
+  const nomeRota = R.rota === 'ROTA' ? 'ROTA (retirada no local)' : R.rota;
+  const mes = esc($('mesLista').value), req = esc($('requisicao').value);
+  const cab = (titulo) => `<div class="cab"><div><h1>${titulo} — ${esc(nomeRota)}</h1>
+      <div>Assistência Farmacêutica · Trindade-GO · Fraldas e materiais de curativo</div></div>
+      <div style="text-align:right">Mês: <b>${mes}</b> · Entrega: <b>${fmt(R.ref)}</b><br>Nº requisição: <b>${req || '__________'}</b> · Pacientes: <b>${ativos.length}</b></div></div>`;
+
+  let h = cab('SEPARAÇÃO') + `<table class="sep"><thead><tr><th>Item</th><th class="q">Quantidade</th><th class="ok">Separado</th></tr></thead><tbody>
+    ${R.totais.map(t => `<tr><td>${esc(t.nome)}</td><td class="q">${fmtQ(t)}</td><td class="ok"></td></tr>`).join('')}</tbody></table>
+    <div class="rod">Separado por: ____________________________ &nbsp; Conferido por: ____________________________ &nbsp; Data: ____/____/______</div>`;
+
+  h += `<div class="quebra"></div>` + cab('LISTA DE ENTREGA') + `<table><thead><tr>
+      <th>#</th><th>Paciente</th><th>Endereço</th><th>Itens</th><th>Obs.</th><th class="ass">Assinatura do responsável pelo recebimento / data</th></tr></thead><tbody>
+    ${ativos.map((x, n) => `<tr><td>${n + 1}</td>
+      <td><b>${esc(x.p.nome)}</b><br>CNS: ${esc(x.p.cns)}<br>${esc(x.p.contato)}${x.p.protocolo ? '<br>Prot.: ' + esc(x.p.protocolo) : ''}</td>
+      <td>${esc(x.p.setor)}<br>${esc(x.p.endereco)}</td>
+      <td class="itens">${x.itens.map(i => `<div>${esc(txtItem(i))}</div>`).join('')}</td>
+      <td>${x.obs.map(esc).join('<br>')}${x.fora.length ? (x.obs.length ? '<br>' : '') + x.fora.map(o => 'Não entregar ' + esc(o)).join('<br>') : ''}</td>
+      <td class="ass"></td></tr>`).join('')}</tbody></table>`;
+
+  if ($('impVencidos').checked && R.vencidos.length) {
+    h += `<div class="quebra"></div>` + cab('FORA DESTA ENTREGA (CADASTRO VENCIDO)') +
+      `<table><thead><tr><th>Paciente</th><th>Contato</th><th>Endereço</th><th>Situação</th></tr></thead><tbody>
+      ${R.vencidos.map(v => `<tr><td><b>${esc(v.p.nome)}</b></td><td>${esc(v.p.contato)}</td><td>${esc(v.p.setor)} — ${esc(v.p.endereco)}</td><td>${v.fora.map(esc).join('<br>')}</td></tr>`).join('')}</tbody></table>`;
+  }
+  $('print').innerHTML = h;
+  const tituloAntigo = document.title;
+  document.title = `${nomeRota} - ${$('mesLista').value} - ${fmt(R.ref).replace(/\//g, '-')}`;
+  window.print();
+  document.title = tituloAntigo;
+}
+
+/* =========================================================
+   Eventos
+   ========================================================= */
+function lerArquivo(f) {
+  if (!f) return;
+  if (typeof XLSX === 'undefined') { $('arqInfo').innerHTML = '<span style="color:#b91c1c">⚠️ Não foi possível carregar o leitor de Excel. Verifique a internet e recarregue a página.</span>'; return; }
+  $('arqInfo').textContent = 'Lendo ' + f.name + '…';
+  f.arrayBuffer().then(buf => {
+    carregarPlanilha(buf, f.name);
+    if (!$('infoBase').classList.contains('hidden'))
+      $('baseTexto').innerHTML = '<span class="muted">Usando a planilha do computador. Clique em “Recarregar da base” para voltar aos dados da base.</span>';
+  }).catch(err => {
+    $('arqInfo').innerHTML = `<span style="color:#b91c1c">⚠️ ${esc(err.message)}</span>`;
+  });
+}
+
+/* ---------- Login e base (mesmo login da consulta) ---------- */
+const SUPABASE_URL = 'https://higfhygnjzzvpbuleqrq.supabase.co'; // projeto só da consulta AF
+const SUPABASE_KEY = 'sb_publishable_goD72ra-kZoiRYWZEQJjiA_wPjgp_Al'; // pública: pode ficar na página
+const SESSAO_KEY = 'af_sessao';   // a mesma da consulta: quem entrou lá já entra aqui (na mesma aba)
+let sessao = null;
+
+function salvarSessao(d) {
+  sessao = { access_token: d.access_token, refresh_token: d.refresh_token,
+             expira_em: Date.now() + (d.expires_in || 3600) * 1000, email: d.user?.email || sessao?.email || '' };
+  sessionStorage.setItem(SESSAO_KEY, JSON.stringify(sessao));
+}
+async function pedirToken(tipo, corpo) {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=${tipo}`, {
+    method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  return res.ok ? await res.json() : null;
+}
+async function tokenValido() {
+  if (!sessao) return null;
+  if (Date.now() < sessao.expira_em - 60000) return sessao.access_token;
+  const d = await pedirToken('refresh_token', { refresh_token: sessao.refresh_token }).catch(() => null);
+  if (!d) return null;
+  salvarSessao(d);
+  return sessao.access_token;
+}
+function mostrarLogin(msg) {
+  sessao = null; sessionStorage.removeItem(SESSAO_KEY);
+  $('telaLogin').classList.remove('hidden'); $('infoBase').classList.add('hidden');
+  $('btnSair').classList.add('hidden'); $('usuarioAtual').textContent = '';
+  $('loginErro').textContent = msg || '';
+}
+async function carregarBase() {
+  $('telaLogin').classList.add('hidden'); $('infoBase').classList.remove('hidden');
+  $('btnSair').classList.remove('hidden'); $('usuarioAtual').textContent = '👤 ' + (sessao.email || '');
+  $('baseTexto').innerHTML = '<span class="muted">Carregando dados da base…</span>';
+  try {
+    const token = await tokenValido();
+    if (!token) return mostrarLogin('Sua sessão expirou. Entre novamente.');
+    const campos = 'nome,cns,contato,protocolo,ubs,endereco,rota,atualiz_curativos,atualiz_fraldas,itens_rota,ordem_itens,atualizado_em';
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/pacientes_af?select=${campos}&order=nome&limit=5000`, {
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${token}` } });
+    if (res.status === 401) return mostrarLogin('Sua sessão expirou. Entre novamente.');
+    if (res.status === 400) throw new Error('A base ainda não tem as colunas da página de rotas (falta rodar o comando SQL das rotas no Supabase).');
+    if (!res.ok) throw new Error('Erro ' + res.status + ' ao ler a base.');
+    carregarDaBase(await res.json());
+    $('baseTexto').innerHTML = $('arqInfo').innerHTML; $('arqInfo').innerHTML = '';
+  } catch (err) {
+    $('baseTexto').innerHTML = `<span style="color:#b91c1c">⚠️ ${esc(err.message)}</span><div class="muted">Enquanto isso, use a planilha do computador (abaixo).</div>`;
+    $('blocoPlanilha').open = true;
+  }
+}
+$('telaLogin').onsubmit = async (ev) => {
+  ev.preventDefault();
+  $('loginErro').textContent = ''; $('loginBtn').disabled = true; $('loginBtn').textContent = 'Entrando…';
+  const d = await pedirToken('password', { email: $('loginEmail').value.trim(), password: $('loginSenha').value }).catch(() => null);
+  $('loginBtn').disabled = false; $('loginBtn').textContent = 'Entrar';
+  if (!d) { $('loginErro').textContent = 'E-mail ou senha incorretos (ou sem internet).'; return; }
+  $('loginSenha').value = '';
+  salvarSessao(d);
+  carregarBase();
+};
+$('btnSair').onclick = () => {
+  if (sessao) fetch(`${SUPABASE_URL}/auth/v1/logout`, { method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${sessao.access_token}` } }).catch(() => {});
+  mostrarLogin('');
+};
+$('btnRecarregar').onclick = () => carregarBase();
+$('drop').onclick = () => $('arquivo').click();
+$('arquivo').onchange = e => lerArquivo(e.target.files[0]);
+$('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
+$('drop').ondragleave = () => $('drop').classList.remove('over');
+$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); lerArquivo(e.dataTransfer.files[0]); };
+
+function mudouData() {
+  const d = paraData($('dataRef').value.split('-').reverse().join('/'));
+  if (d) $('mesLista').value = MESES[d.getMonth()] + ' ' + d.getFullYear();
+}
+(function iniciar() {
+  const h = new Date();
+  $('dataRef').value = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
+  mudouData();
+})();
+$('dataRef').onchange = () => { mudouData(); render(); };
+$('selRota').onchange = () => render();
+$('ordem').onchange = () => render();
+$('btnImprimir').onclick = imprimir;
+
+// Ao abrir: se já entrou na consulta nesta aba, puxa a base direto; senão, pede o login.
+try { sessao = JSON.parse(sessionStorage.getItem(SESSAO_KEY)); } catch { sessao = null; }
+if (sessao && sessao.refresh_token) carregarBase(); else mostrarLogin('');
+</script>
+</body>
+</html>
