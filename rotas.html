@@ -156,6 +156,18 @@
       </div>
     </div>
 
+    <div class="box" id="boxEntrega">
+      <h2>3. Depois da entrega: registrar na planilha</h2>
+      <p class="muted" style="margin-bottom:8px">Desmarque quem <b>não</b> recebeu e clique em “Baixar arquivo da entrega”. Depois, dê dois cliques no <b>registrar_entrega.bat</b> (pasta <i>consulta AF</i>): ele grava o mês da entrega na coluna H de cada paciente e o total da rota nas linhas de contagem.</p>
+      <div class="row" style="margin-bottom:8px">
+        <label class="f">Mês da entrega <input type="month" id="mesEntrega" /></label>
+        <button class="btn sec small" type="button" id="btnMarcarTodos">Marcar todos</button>
+        <button class="btn" type="button" id="btnBaixarEntrega">⬇️ Baixar arquivo da entrega</button>
+        <span class="chip" id="contEntrega"></span>
+      </div>
+      <div id="listaEntrega" style="columns: 3 260px; font-size:13px"></div>
+    </div>
+
     <div class="box" id="boxVencidos">
       <h2>Fora desta entrega (cadastro vencido)</h2>
       <p class="muted" style="margin-bottom:8px">Pacientes desta rota que não recebem nada agora porque a atualização venceu. Útil para avisar.</p>
@@ -335,7 +347,7 @@ function carregarDaBase(linhas) {
 
 function aplicarDados(pacs, itens, origemHtml) {
   PAC = pacs; ITENS = itens;
-  EDITS = {}; EXCLUIDOS = new Set();
+  EDITS = {}; EXCLUIDOS = new Set(); NAO_RECEBEU.clear();
   $('arqInfo').innerHTML = `${origemHtml} · ${PAC.length} pacientes · ${ITENS.length} itens`;
 
   const rotas = [...new Set(PAC.map(p => p.rota).filter(Boolean))]
@@ -428,6 +440,7 @@ function render() {
   $('tbVenc').innerHTML = R.vencidos.map(v => `<tr><td class="nome">${esc(v.p.nome)}</td><td>${esc(v.p.contato)}</td><td class="vencido">${v.fora.map(esc).join('<br>')}</td></tr>`).join('')
     || '<tr><td colspan="3" class="muted">Nenhum.</td></tr>';
   $('boxVencidos').classList.toggle('hidden', !R.vencidos.length);
+  renderEntrega(R);
 }
 
 /* ---------- Edição de itens (trocas) ---------- */
@@ -499,6 +512,43 @@ $('tbPac').addEventListener('click', e => {
 /* =========================================================
    Impressão
    ========================================================= */
+/* ---------- Registro da entrega (arquivo para o registrar_entrega.bat) ---------- */
+const NAO_RECEBEU = new Set();     // ids desmarcados na lista de entrega
+function renderEntrega(R) {
+  const ativos = R.lista.filter(x => !x.excluido);
+  $('listaEntrega').innerHTML = ativos.map(x => `<label style="display:block;break-inside:avoid;padding:2px 0">
+      <input type="checkbox" data-ent="${x.p.id}" ${NAO_RECEBEU.has(x.p.id) ? '' : 'checked'} /> ${esc(x.p.nome)}</label>`).join('')
+    || '<span class="muted">Nenhum paciente nesta rota.</span>';
+  const n = ativos.filter(x => !NAO_RECEBEU.has(x.p.id)).length;
+  $('contEntrega').textContent = `${n} de ${ativos.length} receberam`;
+}
+$('listaEntrega').addEventListener('change', e => {
+  const id = +e.target.dataset.ent; if (!id) return;
+  e.target.checked ? NAO_RECEBEU.delete(id) : NAO_RECEBEU.add(id);
+  renderEntrega(ULTIMA);
+});
+$('btnMarcarTodos').onclick = () => { NAO_RECEBEU.clear(); renderEntrega(ULTIMA); };
+$('btnBaixarEntrega').onclick = () => {
+  const R = montarRota();
+  const mes = $('mesEntrega').value;            // AAAA-MM
+  if (!/^\d{4}-\d{2}$/.test(mes)) return alert('Informe o mês da entrega.');
+  const receberam = R.lista.filter(x => !x.excluido && !NAO_RECEBEU.has(x.p.id));
+  if (!receberam.length) return alert('Nenhum paciente marcado como recebido.');
+  const nomeMes = MESES[+mes.slice(5) - 1].toLowerCase() + '/' + mes.slice(0, 4);
+  if (!confirm(`Gerar o arquivo da ${R.rota === 'ROTA' ? 'retirada' : R.rota} com ${receberam.length} paciente(s) que receberam em ${nomeMes}?`)) return;
+  const dados = {
+    tipo: 'entrega-af', versao: 1, rota: R.rota, mes, gerado_em: new Date().toISOString(),
+    total: receberam.length,
+    pacientes: receberam.map(x => ({ nome: x.p.nome, cns: x.p.cns.replace(/\D/g, '') })),
+  };
+  const blob = new Blob([JSON.stringify(dados, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `entrega_${R.rota.replace(/\s+/g, '') || 'ROTA'}_${mes}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+
 function imprimir() {
   const R = montarRota();
   const ativos = R.lista.filter(x => !x.excluido);
@@ -622,7 +672,10 @@ $('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over')
 
 function mudouData() {
   const d = paraData($('dataRef').value.split('-').reverse().join('/'));
-  if (d) $('mesLista').value = MESES[d.getMonth()] + ' ' + d.getFullYear();
+  if (d) {
+    $('mesLista').value = MESES[d.getMonth()] + ' ' + d.getFullYear();
+    $('mesEntrega').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
 }
 (function iniciar() {
   const h = new Date();
@@ -630,7 +683,7 @@ function mudouData() {
   mudouData();
 })();
 $('dataRef').onchange = () => { mudouData(); render(); };
-$('selRota').onchange = () => render();
+$('selRota').onchange = () => { NAO_RECEBEU.clear(); render(); };
 $('ordem').onchange = () => render();
 $('btnImprimir').onclick = imprimir;
 
