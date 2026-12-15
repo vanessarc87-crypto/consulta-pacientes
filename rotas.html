@@ -73,7 +73,7 @@
     #print td { border: 1px solid #000; padding: 4px 5px; }
     #print tr { page-break-inside: avoid; break-inside: avoid; }
     #print .quebra { page-break-before: always; break-before: page; }
-    #print .itens div { white-space: nowrap; }
+    #print .itens div { white-space: normal; }
     #print .ass { width: 190px; }
     #print .sep td { font-size: 12px; padding: 3px 8px; }
     #print .sep .q { text-align: right; font-weight: 700; width: 110px; }
@@ -86,7 +86,7 @@
 <div class="container">
   <div class="header">
     <div class="header-label">ASSISTÊNCIA FARMACÊUTICA · TRINDADE-GO</div>
-    <h1>Rotas de entrega — Fraldas e Curativos</h1>
+    <h1 id="tituloProg">Rotas de entrega — Fraldas e Curativos</h1>
     <p>Monta a lista da rota e o total para separação a partir do cadastro de pacientes.</p>
   </div>
 
@@ -98,6 +98,14 @@
 
   <div class="box" id="boxArquivo">
     <h2>1. Dados dos pacientes</h2>
+    <div class="row" style="margin-bottom:12px">
+      <label class="f">Programa
+        <select id="selProg">
+          <option value="fraldas">Fraldas e Curativos</option>
+          <option value="leite">Leites e Dietas</option>
+        </select>
+      </label>
+    </div>
 
     <form id="telaLogin" class="hidden" autocomplete="on">
       <p class="muted" style="margin-bottom:8px">Entre com o mesmo e-mail e senha da consulta para puxar os dados direto da base.</p>
@@ -117,9 +125,9 @@
     </div>
 
     <details id="blocoPlanilha" style="margin-top:12px">
-      <summary class="muted" style="cursor:pointer">Usar a planilha do computador (quando a base estiver desatualizada ou sem internet para entrar)</summary>
+      <summary class="muted" style="cursor:pointer" id="txtSummary">Usar a planilha do computador (quando a base estiver desatualizada ou sem internet para entrar)</summary>
       <div class="drop" id="drop" style="margin-top:10px">
-        <strong>Clique para escolher</strong> ou arraste aqui o arquivo <em>Pacientes FR E CURATIVOS.xlsx</em>
+        <strong>Clique para escolher</strong> ou arraste aqui o arquivo <em id="dropNome">Pacientes FR E CURATIVOS.xlsx</em>
         <div class="muted" style="margin-top:6px">A planilha é lida só neste computador e não é enviada para a internet.</div>
       </div>
       <input type="file" id="arquivo" accept=".xlsx,.xlsm,.xls" class="hidden" />
@@ -141,7 +149,7 @@
         <button class="btn" id="btnImprimir">🖨️ Imprimir / salvar PDF</button>
       </div>
       <div class="chips" id="resumo"></div>
-      <p class="muted" style="margin-top:8px">Regra: os itens de fralda entram se a <b>atualização de fraldas</b> (coluna G) tiver até 6 meses; os demais itens, se a <b>atualização de curativos</b> (coluna F) tiver até 6 meses, contados até a data da entrega.</p>
+      <p class="muted" style="margin-top:8px" id="txtRegra">Regra: os itens de fralda entram se a <b>atualização de fraldas</b> (coluna G) tiver até 6 meses; os demais itens, se a <b>atualização de curativos</b> (coluna F) tiver até 6 meses, contados até a data da entrega.</p>
     </div>
 
     <div class="grid2">
@@ -158,7 +166,7 @@
 
     <div class="box" id="boxEntrega">
       <h2>3. Depois da entrega: registrar na planilha</h2>
-      <p class="muted" style="margin-bottom:8px">Desmarque quem <b>não</b> recebeu e clique em “Baixar arquivo da entrega”. Depois, dê dois cliques no <b>registrar_entrega.bat</b> (pasta <i>consulta AF</i>): ele grava o mês da entrega na coluna H de cada paciente e o total da rota nas linhas de contagem.</p>
+      <p class="muted" style="margin-bottom:8px" id="txtEntrega">Desmarque quem <b>não</b> recebeu e clique em “Baixar arquivo da entrega”. Depois, dê dois cliques no <b>registrar_entrega.bat</b> (pasta <i>consulta AF</i>): ele grava o mês da entrega na coluna H de cada paciente e o total da rota nas linhas de contagem.</p>
       <div class="row" style="margin-bottom:8px">
         <label class="f">Mês da entrega <input type="month" id="mesEntrega" /></label>
         <button class="btn sec small" type="button" id="btnMarcarTodos">Marcar todos</button>
@@ -169,8 +177,8 @@
     </div>
 
     <div class="box" id="boxVencidos">
-      <h2>Fora desta entrega (cadastro vencido)</h2>
-      <p class="muted" style="margin-bottom:8px">Pacientes desta rota que não recebem nada agora porque a atualização venceu. Útil para avisar.</p>
+      <h2>Fora desta entrega</h2>
+      <p class="muted" style="margin-bottom:8px" id="txtFora">Pacientes desta rota que não recebem nada agora porque a atualização venceu. Útil para avisar.</p>
       <label class="muted"><input type="checkbox" id="impVencidos" /> Incluir esta lista na impressão</label>
       <table style="margin-top:8px"><thead><tr><th>Paciente</th><th>Contato</th><th>Situação</th></tr></thead><tbody id="tbVenc"></tbody></table>
     </div>
@@ -281,7 +289,115 @@ function normRota(r) {
   return s.toUpperCase();
 }
 
+
+/* =========================================================
+   Programa LEITES E DIETAS (planilha "Pacientes Leite especial.xlsx", aba "Pacientes Leites")
+   Cada linha é uma fórmula; o mesmo paciente pode ter várias linhas.
+   ========================================================= */
+let PROG = 'fraldas';
+function carregarLeite(buf, nomeArquivo) {
+  const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+  const nomeAba = wb.SheetNames.find(n => semAcento(n) === 'PACIENTES LEITES');
+  if (!nomeAba) throw new Error('A planilha não tem a aba "Pacientes Leites". Escolha o arquivo Pacientes Leite especial.xlsx.');
+  const linhas = XLSX.utils.sheet_to_json(wb.Sheets[nomeAba], { header: 1, raw: true, defval: '' });
+  montarLeite(linhas, `📄 Usando a planilha <b>${esc(nomeArquivo)}</b> deste computador`);
+}
+/* Dados do leite vindos da base (tabela pacientes_leite, gravada pelo atualizar.bat) */
+function carregarLeiteDaBase(regs) {
+  if (!regs.length) throw new Error('A base do leite está vazia. Coloque a planilha de leite na pasta consulta AF e rode o atualizar.bat.');
+  const cab = ['Nome', 'Data de nascimento', 'CNS', 'Endereço', 'Setor', 'Telefone', 'Telefone2', 'Leite', 'Qtd.', 'Obs.', 'Data da consulta', 'Retorno', 'Atualização', 'Observações.'];
+  const campos = ['nome', 'nascimento', 'cns', 'endereco', 'setor', 'telefone', 'telefone2', 'leite', 'qtd', 'obs', 'data_consulta', 'retorno', 'atualizacao', 'observacoes'];
+  const linhas = [cab, ...regs.map(r => campos.map(c => r[c] ?? ''))];
+  const quando = regs.map(l => l.atualizado_em).filter(Boolean).sort().pop();
+  const d = quando ? new Date(quando) : null;
+  const horas = d ? (Date.now() - d) / 3600000 : 999;
+  const txt = d ? `${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '?';
+  montarLeite(linhas, `<span class="${horas > 24 ? 'base-velha' : 'base-ok'}">☁️ Dados da base, atualizada em ${txt}</span>` +
+    (horas > 24 ? `<div class="muted">Se você mudou a planilha de leite depois disso, rode o atualizar.bat e clique em “Recarregar da base”.</div>` : ''));
+}
+function montarLeite(linhas, origemHtml) {
+  const cab = linhas[0].map(limpa);
+  const exato = (t) => { const i = cab.findIndex(c => semAcento(c) === t); if (i < 0) throw new Error('Coluna não encontrada na aba Pacientes Leites: ' + t); return i; };
+  const C = {
+    nome: achar(cab, 'NOME'), nasc: achar(cab, 'NASCIMENTO'), cns: achar(cab, 'CNS'),
+    endereco: achar(cab, 'ENDERECO'), setor: achar(cab, 'SETOR'),
+    tel: exato('TELEFONE'), tel2: cab.findIndex(c => semAcento(c) === 'TELEFONE2'),
+    leite: exato('LEITE'), qtd: achar(cab, 'QTD'), obs: exato('OBS.'),
+    consulta: achar(cab, 'DATA DA CONSULTA'), retorno: exato('RETORNO'), atual: achar(cab, 'ATUALIZA'),
+    obsEnt: achar(cab, 'OBSERVACOES'),
+  };
+  const grupos = new Map(); const nomesItens = [];
+  for (let r = 1; r < linhas.length; r++) {
+    const L = linhas[r];
+    const nome = limpa(L[C.nome]);
+    if (!nome || /^[\d.,]+$/.test(nome)) continue;
+    const k = semAcento(nome);
+    let p = grupos.get(k);
+    if (!p) {
+      p = { id: r, nome, cns: '', contato: '', protocolo: '', setor: '', endereco: '', rota: 'LEITE', leite: true,
+            nasc: null, consulta: null, retorno: null, atual: null, obsClin: [], obsEnt: [], itens: [] };
+      grupos.set(k, p);
+    }
+    const prim = (campo, v) => { if (!p[campo] && v) p[campo] = v; };
+    prim('cns', fmtCNS(L[C.cns])); prim('setor', limpa(L[C.setor])); prim('endereco', limpa(L[C.endereco]));
+    prim('contato', [limpa(L[C.tel]), C.tel2 >= 0 ? limpa(L[C.tel2]) : ''].filter(Boolean).join(' / '));
+    prim('nasc', paraData(L[C.nasc])); prim('consulta', paraData(L[C.consulta]));
+    prim('retorno', paraData(L[C.retorno])); prim('atual', paraData(L[C.atual]));
+    for (const [campo, col] of [['obsClin', C.obs], ['obsEnt', C.obsEnt]]) {
+      const t = limpa(L[col]); if (t && !p[campo].includes(t)) p[campo].push(t);
+    }
+    const item = limpa(L[C.leite]); const q = Number(String(L[C.qtd]).replace(',', '.'));
+    if (item && q > 0) { p.itens.push({ nome: item, qtd: q, un: 'un', fralda: false }); if (!nomesItens.includes(item)) nomesItens.push(item); }
+  }
+  const pacs = [...grupos.values()];
+  for (const p of pacs) {
+    const nd = p.obsEnt.find(t => semAcento(t).includes('NAO ENTREGAR'));
+    p.bloqueio = nd ? 'Obs. da entrega: ' + nd : (p.itens.length ? '' : 'sem fórmula/quantidade na planilha');
+    p.protocolo = p.nasc ? 'Nasc.: ' + fmt(p.nasc) : '';
+  }
+  const itens = nomesItens.sort((a, b) => a.localeCompare(b)).map((n, i) => ({ col: i, titulo: n, nome: n, un: 'un', fralda: false }));
+  aplicarDados(pacs, itens, origemHtml);
+}
+
+/* Avisos do leite (não tiram ninguém da lista; quem não deve receber tem "não entregar" na coluna Observações) */
+function avisosLeite(p, ref) {
+  const av = [];
+  const inicioMes = new Date(ref.getFullYear(), ref.getMonth(), 1);
+  if (p.retorno && p.retorno <= inicioMes) av.push(`Retorno previsto ${MESES[p.retorno.getMonth()].toLowerCase()}/${p.retorno.getFullYear()} — agendar consulta`);
+  if (p.consulta && (!p.atual || p.atual < p.consulta)) av.push(`Atualizar cadastro (última consulta ${fmt(p.consulta)})`);
+  for (const t of p.obsEnt) av.push('Entrega: ' + t);
+  for (const t of p.obsClin) av.push('Obs.: ' + t);
+  return av;
+}
+
+const TEXTOS = {
+  fraldas: {
+    titulo: 'Rotas de entrega — Fraldas e Curativos', arquivo: 'Pacientes FR E CURATIVOS.xlsx', sub: 'Fraldas e materiais de curativo',
+    regra: $('txtRegra').innerHTML, entrega: $('txtEntrega').innerHTML, fora: $('txtFora').innerHTML, summary: $('txtSummary').textContent,
+  },
+  leite: {
+    titulo: 'Entregas — Leites e Dietas', arquivo: 'Pacientes Leite especial.xlsx', sub: 'Leites e dietas especiais',
+    regra: 'Lista única com todos os pacientes da aba <b>Pacientes Leites</b>. Só fica fora quem tem <b>“não entregar”</b> na coluna <b>Observações</b> (P). Os avisos mostram retorno vencido (coluna L até o mês da entrega) e cadastro a atualizar (Atualização, coluna M, anterior à Data da consulta, coluna K).',
+    entrega: 'Desmarque quem <b>não</b> recebeu e clique em “Baixar arquivo da entrega”. Depois, dê dois cliques no <b>registrar_entrega.bat</b> (pasta <i>consulta AF</i>): ele grava o mês da entrega na coluna <b>N</b> (Data da Entrega.) da planilha de leite que está na pasta <i>consulta AF</i>.',
+    fora: 'Pacientes com “não entregar” na coluna Observações, ou sem fórmula/quantidade.',
+    summary: 'Usar a planilha de leite do computador (quando a base estiver desatualizada ou sem internet para entrar)',
+  },
+};
+function mudarPrograma() {
+  PROG = $('selProg').value;
+  try { localStorage.setItem('af_programa', PROG); } catch { }
+  const T = TEXTOS[PROG];
+  $('tituloProg').textContent = T.titulo; $('dropNome').textContent = T.arquivo;
+  $('txtRegra').innerHTML = T.regra; $('txtEntrega').innerHTML = T.entrega; $('txtFora').innerHTML = T.fora; $('txtSummary').textContent = T.summary;
+  PAC = []; ITENS = []; $('app').classList.add('hidden'); $('arqInfo').innerHTML = '';
+  $('selRota').closest('label').classList.toggle('hidden', PROG === 'leite');
+  $('blocoPlanilha').open = false;
+  if (sessao && sessao.refresh_token) carregarBase();
+  else mostrarLogin('');
+}
+
 function carregarPlanilha(buf, nomeArquivo) {
+  if (PROG === 'leite') return carregarLeite(buf, nomeArquivo);
   const wb = XLSX.read(buf, { type: 'array', cellDates: false });
   const nomeAba = wb.SheetNames.find(n => semAcento(n) === 'PACIENTES');
   if (!nomeAba) throw new Error('A planilha não tem a aba "Pacientes".');
@@ -353,7 +469,7 @@ function aplicarDados(pacs, itens, origemHtml) {
   const rotas = [...new Set(PAC.map(p => p.rota).filter(Boolean))]
     .sort((a, b) => (+(a.match(/\d+/) || [999])[0]) - (+(b.match(/\d+/) || [999])[0]));
   const atual = $('selRota').value;
-  $('selRota').innerHTML = rotas.map(r => `<option value="${esc(r)}">${r === 'ROTA' ? 'ROTA (retirada no local)' : esc(r)}</option>`).join('');
+  $('selRota').innerHTML = rotas.map(r => `<option value="${esc(r)}">${r === 'ROTA' ? 'ROTA (retirada no local)' : r === 'LEITE' ? 'Lista única' : esc(r)}</option>`).join('');
   if (rotas.includes(atual)) $('selRota').value = atual;
   $('app').classList.remove('hidden');
   render();
@@ -378,6 +494,12 @@ function montarRota() {
   const rota = $('selRota').value;
   const lista = [], vencidos = [];
   for (const p of PAC.filter(p => p.rota === rota)) {
+    if (p.leite) {
+      if (p.bloqueio && !EDITS[p.id]) { vencidos.push({ p, fora: [p.bloqueio] }); continue; }
+      const itens = EDITS[p.id] ? EDITS[p.id] : p.itens.map(i => ({ ...i }));
+      lista.push({ p, itens, obs: avisosLeite(p, ref), fora: [], excluido: EXCLUIDOS.has(p.id) });
+      continue;
+    }
     const s = situacao(p, ref);
     const temFr = p.itens.some(i => i.fralda), temCur = p.itens.some(i => !i.fralda);
     const base = p.itens.filter(i => i.fralda ? s.fr.ok : s.cur.ok);
@@ -417,10 +539,10 @@ function render() {
   const avisos = ativos.filter(x => x.obs.length).length;
   $('resumo').innerHTML = `
     <div class="chip">👥 <b>${ativos.length}</b> pacientes na rota</div>
-    <div class="chip">🩹 <b>${ativos.filter(x => x.temCurOk).length}</b> com curativo</div>
-    <div class="chip">🧷 <b>${ativos.filter(x => x.temFrOk).length}</b> com fralda</div>
-    ${avisos ? `<div class="chip warn">⏰ <b>${avisos}</b> vencem em até 30 dias</div>` : ''}
-    ${R.vencidos.length ? `<div class="chip bad">⛔ <b>${R.vencidos.length}</b> fora (vencidos)</div>` : ''}
+    ${PROG === 'leite' ? '' : `<div class="chip">🩹 <b>${ativos.filter(x => x.temCurOk).length}</b> com curativo</div>
+    <div class="chip">🧷 <b>${ativos.filter(x => x.temFrOk).length}</b> com fralda</div>`}
+    ${avisos ? `<div class="chip warn">⏰ <b>${avisos}</b> ${PROG === 'leite' ? 'com aviso' : 'vencem em até 30 dias'}</div>` : ''}
+    ${R.vencidos.length ? `<div class="chip bad">⛔ <b>${R.vencidos.length}</b> ${PROG === 'leite' ? 'fora desta entrega' : 'fora (vencidos)'}</div>` : ''}
     ${R.lista.length - ativos.length ? `<div class="chip">➖ ${R.lista.length - ativos.length} retirado(s) manualmente</div>` : ''}`;
 
   $('tbTotais').innerHTML = R.totais.map(t => `<tr><td>${esc(t.nome)}</td><td>${fmtQ(t)}</td></tr>`).join('')
@@ -535,9 +657,9 @@ $('btnBaixarEntrega').onclick = () => {
   const receberam = R.lista.filter(x => !x.excluido && !NAO_RECEBEU.has(x.p.id));
   if (!receberam.length) return alert('Nenhum paciente marcado como recebido.');
   const nomeMes = MESES[+mes.slice(5) - 1].toLowerCase() + '/' + mes.slice(0, 4);
-  if (!confirm(`Gerar o arquivo da ${R.rota === 'ROTA' ? 'retirada' : R.rota} com ${receberam.length} paciente(s) que receberam em ${nomeMes}?`)) return;
+  if (!confirm(`Gerar o arquivo da ${R.rota === 'ROTA' ? 'retirada' : R.rota === 'LEITE' ? 'entrega de leites' : R.rota} com ${receberam.length} paciente(s) que receberam em ${nomeMes}?`)) return;
   const dados = {
-    tipo: 'entrega-af', versao: 1, rota: R.rota, mes, gerado_em: new Date().toISOString(),
+    tipo: 'entrega-af', versao: 1, programa: PROG, rota: R.rota, mes, gerado_em: new Date().toISOString(),
     total: receberam.length,
     pacientes: receberam.map(x => ({ nome: x.p.nome, cns: x.p.cns.replace(/\D/g, '') })),
   };
@@ -552,10 +674,10 @@ $('btnBaixarEntrega').onclick = () => {
 function imprimir() {
   const R = montarRota();
   const ativos = R.lista.filter(x => !x.excluido);
-  const nomeRota = R.rota === 'ROTA' ? 'ROTA (retirada no local)' : R.rota;
+  const nomeRota = R.rota === 'ROTA' ? 'ROTA (retirada no local)' : R.rota === 'LEITE' ? 'LEITES E DIETAS' : R.rota;
   const mes = esc($('mesLista').value), req = esc($('requisicao').value);
   const cab = (titulo) => `<div class="cab"><div><h1>${titulo} — ${esc(nomeRota)}</h1>
-      <div>Assistência Farmacêutica · Trindade-GO · Fraldas e materiais de curativo</div></div>
+      <div>Assistência Farmacêutica · Trindade-GO · ${TEXTOS[PROG].sub}</div></div>
       <div style="text-align:right">Mês: <b>${mes}</b> · Entrega: <b>${fmt(R.ref)}</b><br>Nº requisição: <b>${req || '__________'}</b> · Pacientes: <b>${ativos.length}</b></div></div>`;
 
   let h = cab('SEPARAÇÃO') + `<table class="sep"><thead><tr><th>Item</th><th class="q">Quantidade</th><th class="ok">Separado</th></tr></thead><tbody>
@@ -565,14 +687,14 @@ function imprimir() {
   h += `<div class="quebra"></div>` + cab('LISTA DE ENTREGA') + `<table><thead><tr>
       <th>#</th><th>Paciente</th><th>Endereço</th><th>Itens</th><th>Obs.</th><th class="ass">Assinatura do responsável pelo recebimento / data</th></tr></thead><tbody>
     ${ativos.map((x, n) => `<tr><td>${n + 1}</td>
-      <td><b>${esc(x.p.nome)}</b><br>CNS: ${esc(x.p.cns)}<br>${esc(x.p.contato)}${x.p.protocolo ? '<br>Prot.: ' + esc(x.p.protocolo) : ''}</td>
+      <td><b>${esc(x.p.nome)}</b><br>CNS: ${esc(x.p.cns)}<br>${esc(x.p.contato)}${x.p.protocolo ? '<br>' + (x.p.leite ? '' : 'Prot.: ') + esc(x.p.protocolo) : ''}</td>
       <td>${esc(x.p.setor)}<br>${esc(x.p.endereco)}</td>
       <td class="itens">${x.itens.map(i => `<div>${esc(txtItem(i))}</div>`).join('')}</td>
       <td>${x.obs.map(esc).join('<br>')}${x.fora.length ? (x.obs.length ? '<br>' : '') + x.fora.map(o => 'Não entregar ' + esc(o)).join('<br>') : ''}</td>
       <td class="ass"></td></tr>`).join('')}</tbody></table>`;
 
   if ($('impVencidos').checked && R.vencidos.length) {
-    h += `<div class="quebra"></div>` + cab('FORA DESTA ENTREGA (CADASTRO VENCIDO)') +
+    h += `<div class="quebra"></div>` + cab('FORA DESTA ENTREGA') +
       `<table><thead><tr><th>Paciente</th><th>Contato</th><th>Endereço</th><th>Situação</th></tr></thead><tbody>
       ${R.vencidos.map(v => `<tr><td><b>${esc(v.p.nome)}</b></td><td>${esc(v.p.contato)}</td><td>${esc(v.p.setor)} — ${esc(v.p.endereco)}</td><td>${v.fora.map(esc).join('<br>')}</td></tr>`).join('')}</tbody></table>`;
   }
@@ -636,10 +758,15 @@ async function carregarBase() {
   try {
     const token = await tokenValido();
     if (!token) return mostrarLogin('Sua sessão expirou. Entre novamente.');
+    const leite = PROG === 'leite';
     const campos = 'nome,cns,contato,protocolo,ubs,endereco,rota,atualiz_curativos,atualiz_fraldas,itens_rota,ordem_itens,atualizado_em';
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/pacientes_af?select=${campos}&order=nome&limit=5000`, {
-      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${token}` } });
+    const url = leite ? `${SUPABASE_URL}/rest/v1/pacientes_leite?select=*&order=linha&limit=5000`
+                      : `${SUPABASE_URL}/rest/v1/pacientes_af?select=${campos}&order=nome&limit=5000`;
+    const res = await fetch(url, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${token}` } });
     if (res.status === 401) return mostrarLogin('Sua sessão expirou. Entre novamente.');
+    if (leite && !res.ok) throw new Error(res.status === 404 || res.status === 400
+      ? 'A base ainda não tem a tabela do leite (falta rodar o SQL_tabela_leite.sql no Supabase).' : 'Erro ' + res.status + ' ao ler a base do leite.');
+    if (leite) { carregarLeiteDaBase(await res.json()); $('baseTexto').innerHTML = $('arqInfo').innerHTML; $('arqInfo').innerHTML = ''; return; }
     if (res.status === 400) throw new Error('A base ainda não tem as colunas da página de rotas (falta rodar o comando SQL das rotas no Supabase).');
     if (!res.ok) throw new Error('Erro ' + res.status + ' ao ler a base.');
     carregarDaBase(await res.json());
@@ -689,7 +816,10 @@ $('btnImprimir').onclick = imprimir;
 
 // Ao abrir: se já entrou na consulta nesta aba, puxa a base direto; senão, pede o login.
 try { sessao = JSON.parse(sessionStorage.getItem(SESSAO_KEY)); } catch { sessao = null; }
-if (sessao && sessao.refresh_token) carregarBase(); else mostrarLogin('');
+try { const pg = localStorage.getItem('af_programa'); if (pg && TEXTOS[pg]) $('selProg').value = pg; } catch { }
+$('selProg').onchange = mudarPrograma;
+if ($('selProg').value === 'leite') mudarPrograma();
+else if (sessao && sessao.refresh_token) carregarBase(); else mostrarLogin('');
 </script>
 </body>
 </html>
