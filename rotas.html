@@ -211,6 +211,11 @@ function paraData(v) {
   if (m) { let a = +m[3]; if (a < 100) a += 2000; return new Date(a, +m[2] - 1, +m[1]); }
   return null;
 }
+/* Cartão SUS (CNS) com espaços: 706 4091 1391 8486 */
+function fmtCNS(v) {
+  const d = String(v ?? '').replace(/\.0$/, '').replace(/\D/g, '');
+  return d.length === 15 ? `${d.slice(0, 3)} ${d.slice(3, 7)} ${d.slice(7, 11)} ${d.slice(11)}` : limpa(v);
+}
 const fmt = d => d ? d.toLocaleDateString('pt-BR') : '—';
 function somaMeses(d, n) {
   const r = new Date(d.getFullYear(), d.getMonth() + n, 1);
@@ -293,7 +298,7 @@ function carregarPlanilha(buf, nomeArquivo) {
       const q = Number(String(L[it.col]).replace(',', '.'));
       if (q > 0) itens.push({ nome: it.nome, qtd: q, un: it.un, fralda: it.fralda });
     }
-    let cns = limpa(L[C.cns]); if (/\.0$/.test(cns)) cns = cns.slice(0, -2);
+    const cns = fmtCNS(L[C.cns]);
     pacs.push({
       id: r, nome, cns, contato: limpa(L[C.contato]), protocolo: limpa(L[C.protocolo]),
       atuCur: paraData(L[C.atuCur]), atuFr: paraData(L[C.atuFr]),
@@ -314,7 +319,7 @@ function carregarDaBase(linhas) {
   const pacs = linhas.map((l, i) => {
     let ir = []; try { ir = JSON.parse(l.itens_rota || '[]'); } catch { }
     return {
-      id: i + 1, nome: limpa(l.nome), cns: limpa(l.cns), contato: limpa(l.contato), protocolo: limpa(l.protocolo),
+      id: i + 1, nome: limpa(l.nome), cns: fmtCNS(l.cns), contato: limpa(l.contato), protocolo: limpa(l.protocolo),
       atuCur: paraData(l.atualiz_curativos), atuFr: paraData(l.atualiz_fraldas),
       rota: normRota(l.rota), setor: limpa(l.ubs), endereco: limpa(l.endereco),
       itens: ir.filter(x => x.q > 0).map(x => { const inf = itemInfo(x.t); return { nome: inf.nome, qtd: x.q, un: inf.un, fralda: inf.fralda }; }),
@@ -413,7 +418,7 @@ function render() {
     <tr class="${x.excluido ? 'excluido' : ''}">
       <td>${n + 1}</td>
       <td><div class="nome">${esc(x.p.nome)}</div>
-          <div class="sub">${esc(x.p.setor)}${x.p.contato ? ' · ' + esc(x.p.contato) : ''}</div></td>
+          <div class="sub">${x.p.cns ? 'CNS ' + esc(x.p.cns) + ' · ' : ''}${esc(x.p.setor)}${x.p.contato ? ' · ' + esc(x.p.contato) : ''}</div></td>
       <td>${x.itens.map((i, k) => `<span class="item ${i.orig ? 'trocado' : ''}" data-p="${x.p.id}" data-k="${k}">${esc(txtItem(i))}${i.orig ? ` <span class="nota">(no lugar de ${esc(i.orig)})</span>` : ''}</span>`).join('')}
           <button class="btn sec small" data-add="${x.p.id}" style="margin-top:4px">+ item</button></td>
       <td>${x.obs.map(o => `<div class="aviso">${esc(o)}</div>`).join('')}${x.fora.map(o => `<div class="vencido">Não entregar ${esc(o)}</div>`).join('')}</td>

@@ -194,6 +194,12 @@
       .replace(/\s+/g, ' ').trim();
   }
 
+  // Cartão SUS (CNS) com espaços: 706 4091 1391 8486
+  function fmtCNS(v) {
+    const d = String(v ?? '').replace(/\.0$/, '').replace(/\D/g, '');
+    return d.length === 15 ? `${d.slice(0, 3)} ${d.slice(3, 7)} ${d.slice(7, 11)} ${d.slice(11)}` : String(v ?? '').trim();
+  }
+
   // Impede que um texto da planilha vire código na página.
   function esc(v) {
     return String(v ?? '').replace(/[&<>"']/g, c =>
@@ -382,7 +388,7 @@
     const cnsBlock = p.cns
       ? `<div class="info-cell">
            <div class="info-label">🪪 Cartão SUS (CNS)</div>
-           <div class="info-value cns">${esc(p.cns)}</div>
+           <div class="info-value cns">${esc(fmtCNS(p.cns))}</div>
          </div>`
       : '';
 
