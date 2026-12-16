@@ -362,11 +362,8 @@ function montarLeite(linhas, origemHtml) {
 /* Avisos do leite (não tiram ninguém da lista; quem não deve receber tem "não entregar" na coluna Observações) */
 function avisosLeite(p, ref) {
   const av = [];
-  const inicioMes = new Date(ref.getFullYear(), ref.getMonth(), 1);
-  if (p.retorno && p.retorno <= inicioMes) av.push(`Retorno previsto ${MESES[p.retorno.getMonth()].toLowerCase()}/${p.retorno.getFullYear()} — agendar consulta`);
   if (p.consulta && (!p.atual || p.atual < p.consulta)) av.push(`Atualizar cadastro (última consulta ${fmt(p.consulta)})`);
   for (const t of p.obsEnt) av.push('Entrega: ' + t);
-  for (const t of p.obsClin) av.push('Obs.: ' + t);
   return av;
 }
 
@@ -377,7 +374,7 @@ const TEXTOS = {
   },
   leite: {
     titulo: 'Entregas — Leites e Dietas', arquivo: 'Pacientes Leite especial.xlsx', sub: 'Leites e dietas especiais',
-    regra: 'Lista única com todos os pacientes da aba <b>Pacientes Leites</b>. Só fica fora quem tem <b>“não entregar”</b> na coluna <b>Observações</b> (P). Os avisos mostram retorno vencido (coluna L até o mês da entrega) e cadastro a atualizar (Atualização, coluna M, anterior à Data da consulta, coluna K).',
+    regra: 'Lista única com todos os pacientes da aba <b>Pacientes Leites</b>. Só fica fora quem tem <b>“não entregar”</b> na coluna <b>Observações</b> (P). Os avisos mostram cadastro a atualizar (Atualização, coluna M, anterior à Data da consulta, coluna K) e as observações para a entrega.',
     entrega: 'Desmarque quem <b>não</b> recebeu e clique em “Baixar arquivo da entrega”. Depois, dê dois cliques no <b>registrar_entrega.bat</b> (pasta <i>consulta AF</i>): ele grava o mês da entrega na coluna <b>N</b> (Data da Entrega.) da planilha de leite que está na pasta <i>consulta AF</i>.',
     fora: 'Pacientes com “não entregar” na coluna Observações, ou sem fórmula/quantidade.',
     summary: 'Usar a planilha de leite do computador (quando a base estiver desatualizada ou sem internet para entrar)',
